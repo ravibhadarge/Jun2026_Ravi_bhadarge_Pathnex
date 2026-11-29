@@ -1,0 +1,112 @@
+---
+- name: complete deployment setup 
+  hosts: devops-server
+  become: yes
+  tasks:  
+    - name: deploy nginx mssql and redis with docker
+      command: docker-compose -f /prject/docker-compose.yml up -d
+    
+
+
+
+resource "aws_vpc" "devops_vpc" {
+  cidr_block = "10.0.0.0/16"
+}
+resource "aws_instance" "devops-_app"
+  ami                = "abcd1234abcd123" 
+  instance_type      = "m6.xlarge"
+  subnet_id          = aws_subnet.devops_subnet.id
+  security_group     = [aws_security_group.devops_sg.name]
+}
+
+
+
+
+
+
+apiVersion: apps/v1
+kind:  Deployment
+metadata:
+  name: devops-app
+  namespace: dev
+spec: 
+  replicas: 2
+    selector:
+      matchLabels:
+        app: devops-app
+  tepmlate:
+    metadata:
+      labels:
+         app: devops-app
+    spec:
+      containers: 
+        - name: nginx
+          image: ravibhadarhe/nginx:1.1
+          ports:
+            - contanerPort: 80
+
+---
+apiVersion: v1
+kind: Service 
+metadata:
+  name: devops-service
+  namespace: dev
+spec: 
+  selactor:
+    labels:
+      app: devops-app
+  posrt:
+    - port: 80
+      targetPort: 8
+
+
+
+
+
+
+
+
+
+
+FROM nginx
+RUN useradd adminuser
+USER adminuser
+
+
+
+
+
+
+docker container prune
+docker image prune
+docker volume prune
+docker network prune
+docker system prune -a
+
+
+
+
+
+
+
+
+
+
+
+version: '3'
+service:
+  frontend:
+    image: nginx
+    container_name: devops-frontend
+    ports:
+      - "80:80"
+  backend:
+    build: ./backent
+    container_name: devops-backent
+    ports:
+      - "5000:5000"
+  dadabase:
+    image: mysql
+    container_name: devops-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root
