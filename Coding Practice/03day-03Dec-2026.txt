@@ -1,0 +1,73 @@
+---
+- name: Install and Start Apache
+  hosts: all
+  become: yes
+  tasks:
+    - name: Install apache
+      yum:
+        name: httpd
+        state: present
+    - name: Start apache
+      service:
+        name: httpd
+        state: started
+        enabled: yes
+
+
+
+provider "aws" {
+  region = "us-east-1"
+}
+
+resource "aws_instance" "devopx-EC2" {
+  ami           = "ami-abcd1234abcd1234"
+  instance_type = "m6.8xlarge"
+  tags = {
+    Name = "Dev-Machine"
+  }
+}
+
+
+
+apiVersion: apps/v1 
+kind: ReplicaSet
+metadata: 
+  name: devops-replicaset
+  namespace: dev
+spec: 
+  replicas: 4
+  selector:
+    matchLabels:
+      app: dev-app
+  template: 
+    metadata: 
+      labels:
+        app: dev-app
+    spec: 
+      containers:
+        - name: dev-app
+          image: ravibhadarge/dev-app:1.2
+          port:
+            - containerPort: 80
+
+
+
+#!/bin/bash
+echo "Current user: $(whoami)"
+echo "Current user groups: $(groups)"
+#!/bin/bash
+cpu_threshold=80
+mem_threshold=80
+cpu_usage=$(top -bn1 | grep "Cpu(s)" | sed "s/.*, *\([0-9.]*\)%* id.*/\1/" | awk '{print 100 - $1}')
+mem_usage=$(free | grep Mem | awk '{print $3/$2 * 100.0}')
+if (( $(echo "$cpu_usage > $cpu_threshold" | bc -l) )) || (( $(echo "$mem_usage > $mem_threshold" | bc -l) )); then
+    echo "High CPU or memory usage detected!"
+fi
+
+
+FROM nginx:latest
+COPY index.html /usr/share/nginx/html/index.html
+
+
+docker build -t devops-nginx .
+docker run -d -p 80:80 devops-nginx
