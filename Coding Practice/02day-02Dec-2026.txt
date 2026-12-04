@@ -1,0 +1,74 @@
+---
+- name: Install and start Nginx on webserver
+  hosts: all
+  become: yes
+  tasks:
+    - name: Install nginx
+      yum:
+        name: nginx
+        state: present
+    - name: Enable nginx
+      service:
+        name: nginx
+        state: started
+        enabled: yes
+
+
+provider "aws" {
+  region = "us-east-1"
+}
+resource "aws_instance" "devops-ec2"
+  ami            = "abcd1234abcd"
+  instance_type  = "m6.large"
+  tags = {
+    Name        = "devops-server"
+    Environment = "Dev" 
+    Owner       = "DevTeam"
+  }
+}
+
+
+
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: devops-deployment
+  namespace: dev
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: devops-app
+  template:
+    metadata:
+      labels: 
+        app: devops-app
+    spec: 
+      contaners:
+        - name: nginx
+          image: nginx
+          ports:
+            - containerPort: 80
+
+
+
+#!/bin/bash
+log_file="/var/log/cron.log"
+max_size=1000000 # 1MB
+if [ $(wc -c < "$log_file") -gt $max_size ]; then
+    mv "$log_file" "$log_file.old"
+    touch "$log_file"
+fi
+
+
+
+docker pull ubuntu
+docker images
+docker ps -a
+
+
+
+FROM ubuntu:24.04
+RUN apt update
+CMD ["echo", "Hello Devops"]
