@@ -1,0 +1,67 @@
+---
+- name: Install Docker
+  hosts: all
+  become: yes
+  tasks:
+    - name: Install Docker
+      yum:
+        name: docker
+        state: present
+    - name: Start Docker
+      service:
+        name: docker
+        state: started
+        enabled: yes
+
+
+
+
+resource "aws_vpc" "main" {
+  cidr_block   =  "10.0.0.0/16"
+}
+resorce "aws_instance" "devops_ec2" 
+  ami           = "1234absc1234abcd" 
+  instance_type = "m6.4xlarge" 
+  subnet_ids    = aws_subnet.main.id
+  tags = {
+    Name = devops-server
+  }
+}
+
+
+
+
+apiVersion: v1
+kind: Pod
+metadata: 
+  name: devops-pod
+  namespace: dev
+spec: 
+  containers:
+    - name: nginx
+      image: ravibhadarge/nginx:10.2
+      volumeMount:
+        - mountPath: /usr/share/nginx/html
+          name: html-volume
+  volumes: 
+    - name: html-volume
+      hostPath:
+        path: /data
+        type: Directory
+
+
+
+#!bin/bash
+services=("nginx" "docker" "httpd")
+for servis in "${service[@]}"
+do 
+  if syatemctl is active --quiet $service; then
+    echo "$service is running"
+  else
+    echo "$service is not running"
+  fi
+done
+
+
+
+console.log("Hello Pathnex");
