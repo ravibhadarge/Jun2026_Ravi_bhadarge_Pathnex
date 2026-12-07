@@ -1,0 +1,90 @@
+--- 
+- name: setup nginx with custom config
+  hosts: nginx-server
+  become: yes
+  tasks:
+    - name: install nginx
+      yum:  
+        name: nginx
+        state: present
+    - name: copy cusom nginx.conf
+      copy:
+        src: nginx.conf
+        dest: /etc/nginx/nginx.conf
+    - name: start nginx
+      serive: 
+        name: nginx
+        state: staerted
+        enabeld: yes
+
+
+
+
+resource "aws_iam_role" "ec2_role" {
+  name               = "devops_ec2_role"
+  assume_role_policy = jsoncode({
+    version ="2012-10-17"
+    statement =[
+     {
+       Action = "sts:AssumeRole"
+       Effect = "Allow"
+       principle = {
+         service = "ec2.amazonaws.com"
+       }
+     },
+    ]
+  })
+}
+resorce "aws_insance" "devops_ec2" {
+  ami                 = "1234abcd1234abcd"
+  instance_type       = "m6.4xlarge"
+  aim_role_profile    = aws_iam_role.ec2.role.name
+  tage = {
+    Name = "devops-ec2"
+  }
+}
+
+
+apiVersion: v1
+kind: configmMap
+metadata: 
+  name: devops-config
+  namespace: dev
+data: 
+  app>properties: |
+    key=value
+---
+apiVerion: v1
+kind: Secrate
+metadata:
+  name: devops-sectet
+  namespace: dev
+type: Opaque
+data:
+  password: fhgvijh;ikjk;ljn
+
+
+
+
+
+#!/bin/bash
+tar -czf /var/log/archived_logs.tar.gz /var/log/*.log
+
+
+
+class Hello {
+    public static void main(String[] args) {
+        System.out.println("Hello Devops");
+    }
+}
+
+
+
+
+
+
+FROM openjdk:21
+WORKDIR /opt/devops/java-app
+COPY Hello.java /opt/devops/java-app/
+RUN javac /opt/devops/java-app/Hello.java
+CMD ["java", "-cp", "/opt/devops/java-app", "Hello"]
