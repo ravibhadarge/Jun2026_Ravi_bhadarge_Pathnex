@@ -1,0 +1,83 @@
+---
+- name: create and set user permission
+  hosts: web-server
+  become: yes
+  tasks:
+    - name: create user
+      user:
+        name: webadmin
+        state: present
+        shell: /bin/bash
+    - name: set file permissionn for user
+      file:
+        path: /home/webadmin
+        owner: webadmin
+        group: webadmin
+        mode: '0755'
+       
+
+
+resource "aws_instance" "webserverEc2"
+  ami               = "abcd1234abcd1234"
+  instance_type     = "m6.xlarge"
+  tags = {
+    Name = "web-server"
+  }
+  ebs_block_device {
+    device_name = "/dev/sdh"
+    volume_size = 50
+  }   
+}
+
+
+print("Hello Webserver")
+
+
+
+pipeline {
+    agent webserver
+    stages {
+        stage('clone repo') {
+            steps {
+                git 'https://github.com/ravibhadarge/web-app.git'
+            }
+        }
+        stage('build') {
+            steps {
+                echo 'building project from git repo' 
+            }
+        }
+        stage('test') {
+            steps {
+                echo 'running test'
+            }
+        }
+        stage('deploy')
+             steps {
+                 sh 'kubectl deply -f kubernates/deployment.yml'
+             }
+        }
+    }
+}
+
+
+
+
+
+stages:
+  - build
+  - push 
+  - deploy
+build:
+  stage: build
+  script: 
+    - docker build -t web-app .
+push:
+  stage: build
+    - docher push devops
+deploy:
+  stage: deploy
+  script:
+    - kubectl apply -f kubernates/deployment.yml
+
+
