@@ -1,0 +1,180 @@
+---
+- name: Setup Auto Scaling Group
+  hosts: all
+  become: yes
+  tasks:
+    - name: Create Launch Configuration
+      ec2_asg:
+        name: devops-asg
+        region: us-east-1
+        launch_config_name: devops-launch-config
+        min_size: 1
+        max_size: 3
+        desired_capacity: 2
+        vpc_zone_identifier: subnet-12345678
+
+
+
+
+resource "aws_lb" "devops_lb" {
+  name                = "devops-lb"
+  internal            = false
+  load_balancer_type  = "application"
+  security_group      = [aws_security_group.allow_ssh_http.id]
+  subnet              = [aws_subnet.public.id]
+}
+resource "aws_instance" "devops_ec2" {
+  ami                 = "ami-abcd2134abcd"
+  instance_type       = "c7i.flex-8xlarge"
+  security_group      = [aws_security_group.allow_ssh_http.name]
+  tags = {
+    Name = "Devops-EC2"
+  }
+}
+
+
+
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: devops-web-app
+  namespace: uat
+spec:
+  replicas: 5
+  selactor:
+    matchLable:
+      app: devops-web-app
+  template:
+    metadata:
+      labels:
+        app: devops-web-app
+    spec:
+      containes:
+        - name: nginx
+          image: ravibhadargee/nginx:1.12   
+          ports:
+            - containerPort: 80
+---
+apiVersion: autoscaling/v2
+kind: HorizontalAutoscaler
+metadata:
+  name: devops-web-app-hpa
+  namespace: uat
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: deops-web-app
+  minReplicas: 2
+  maxReplicas: 10
+  targateCPUUtilazionPercentage: 80
+ 
+
+
+
+
+
+
+
+pipeline {
+    agent any
+
+    stages {
+
+        stage('Checkout') {
+            steps {
+                echo 'Checking out source code...'
+                checkout scm
+            }
+        }
+
+        stage('Build & Test') {
+            parallel {
+                stage('Build') {
+                    steps {
+                        echo 'Building project...'
+                    }
+                }
+
+                stage('Test') {
+                    steps {
+                        echo 'Running tests...'
+                    }
+                }
+            }
+        }
+
+        stage('Code Quality') {
+            steps {
+                echo 'Running SonarQube code quality analysis...'
+            }
+        }
+
+        stage('Dependency Scan') {
+            steps {
+                echo 'Scanning project dependencies...'
+            }
+        }
+
+        stage('Security Scan') {
+            steps {
+                echo 'Running security vulnerability scan...'
+            }
+        }
+
+        stage('Docker Build') {
+            steps {
+                echo 'Building Docker image...'
+            }
+        }
+
+        stage('Docker Push') {
+            steps {
+                echo 'Pushing Docker image to registry...'
+            }
+        }
+
+        stage('Deploy to Kubernetes') {
+            steps {
+                echo 'Deploying application to Kubernetes...'
+            }
+        }
+
+        stage('Smoke Test') {
+            steps {
+                echo 'Running application smoke tests...'
+            }
+        }
+
+        stage('Deploy') {
+            steps {
+                echo 'Deployment completed successfully.'
+            }
+        }
+    }
+}
+ 
+
+
+
+
+stages:
+  - build
+  - test
+  - deploy
+
+build:
+  stage: build
+  script:
+    - docker build -t devops-web-app .
+
+test:
+  stage: test
+  script:
+    - docker run devops-web-app npm test
+
+deploy:
+  stage: deploy
+  script:
+    - kubectl apply -f kubernetes/deployment.yml
