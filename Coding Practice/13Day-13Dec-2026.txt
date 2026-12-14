@@ -1,0 +1,218 @@
+---
+- name: install nginx on webserver group
+  hosts: webservergrp001
+  become: yes
+  tasks:
+    - name: install nginx 
+      yum: 
+        name: nginx
+        state: present
+    - name: start nginx
+      service:
+        name: nginx 
+        state: started
+        enable: yes
+
+
+
+resorce "aws_iam_user" "devvops_user"{
+  name = "devops_user"
+}
+resource "aws_iam_policy" "devops_policy" {
+  name        = "devops-policy"  
+  description = "policcy for devop application"
+  policy      = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Action = "s3:ListBucket"
+        Effect = "allow"
+        Resorce = "arn:aws:s3::devops-bucker"
+      },
+    ]
+  })  
+} 
+
+
+
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nginx-config
+  name: dev
+data:
+  nginx.conf: |
+    server {
+      listen 80;
+      server_name localhost;
+      location / {
+        root /usr/share/nginx/html;
+        index index.html index;
+     }
+   }
+---
+apiVersion: v1
+kind: secrate
+metadata: 
+  name: devops-secrate
+  namespace: dev
+type: Opaque
+data:
+  password: /jjkbjknk;ogjhbn
+---
+apiVersion: apps/v1
+kind: Deployment
+metdata:
+  name: devops-deployment
+  namespace: dev
+spec: 
+  replicas: 4
+  selector: 
+    matchLabels:
+      app: devops-app
+  tamplate:
+    metadata:
+      labels: 
+        app: devops-app 
+    spec: 
+      containers:
+        - name: nginx
+          image: nginx
+          volumeMounts:
+            - volumePath: /etc/ngnix/ngix.conf
+              name: nginx-config
+              subPath: nginx.conf
+      volume:  
+        - name: nginx-config
+          configMap:
+            name: nginx-config
+        - name: nginx-secrat
+          secret:
+            secratName: nginx-secrat
+
+
+
+
+pipeline {
+    agent devops
+    stages {
+        stage('Build'){
+            steps {
+                script {
+                    docker.build('devops-app')
+                }
+            }    
+        }
+        stage('Deploy'){
+            script {
+                script {
+                    kubectl apply -f kubernates/deployment.yml
+                }
+            }
+        }
+    }
+}
+
+
+stages:
+  - build:
+  - push 
+  - deploy
+build:
+  stage: build
+  script:
+    - docker build -t devops-web-app .
+push:
+  stage: push
+  script: 
+    - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD"
+    - docker push devops-web-app
+deploy:
+  stage: deploy
+  script:
+    - helm repo add devops https://chart.devops.com
+    - helm install devops-nginx devops/nginx-ingress
+
+
+
+
+
+
+      
+
+       
+  GNU nano 8.7                                   13Day-13Dec-2026.txt                                   Modified
+      app: devops-app
+  tamplate:
+    metadata:
+      labels:
+        app: devops-app
+    spec:
+      containers:
+        - name: nginx
+          image: nginx
+          volumeMounts:
+            - volumePath: /etc/ngnix/ngix.conf
+              name: nginx-config
+              subPath: nginx.conf
+      volume:
+        - name: nginx-config
+          configMap:
+            name: nginx-config
+        - name: nginx-secrat
+          secret:
+            secratName: nginx-secrat
+
+
+
+
+pipeline {
+    agent devops
+    stages {
+        stage('Build'){
+            steps {
+                script {
+                    docker.build('devops-app')
+                }
+            }
+        }
+        stage('Deploy'){
+            script {
+                script {
+                    kubectl apply -f kubernates/deployment.yml
+                }
+            }
+        }
+    }
+}
+
+
+stages:
+  - build:
+  - push
+  - deploy
+build:
+  stage: build
+  script:
+    - docker build -t devops-web-app .
+push:
+  stage: push
+  script:
+    - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD"
+    - docker push devops-web-app
+deploy:
+  stage: deploy
+  script:
+    - helm install devops-nginx devops/nginx-ingress
+
+
+
+FROM ubuntu:24.02
+COPY devops-file.txt /opt/devops/files/
+ADD devops.tar.gz /opt/devops/extracted/
+
+^G Help         ^O Write Out    ^F Where Is     ^K Cut          ^T Execute      ^C Location     M-U Undo
+
+^X Exit         ^R Read File    ^\ Replace      ^U Paste        ^J Justify      ^/ Go To Line   M-E Redo
+
