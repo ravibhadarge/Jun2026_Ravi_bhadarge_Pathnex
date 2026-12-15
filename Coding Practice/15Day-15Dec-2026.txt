@@ -1,0 +1,112 @@
+---
+- name: deploy a web application on web server
+  hosts: webeserver
+  become: yes
+  tasks: 
+    - name: copy web app file 
+      copy:
+        src: /home/ravi/Document/web/app
+        dest: /var/www/html/
+    - name: start web app service
+      service: 
+        name: apache2
+        state: started
+        enabled: yes
+
+
+
+
+resource "aws_lb" "devops_lb" {
+  name               = "devops-lb"
+  internal           = false
+  load_balancer_type = "application"
+  security_group     = [aws_security_group.allow_ssh_http.id]
+  subnet             = [aws_sunet.public.id]
+}
+resource "aws_instance" "devops_ec2"{
+  ami                = "ami-abcd1234abcd"
+  instance_type      = "m6i.8xlarge"
+  security_group     = [aws_security_group.allow_ssh_http.name]
+}
+tags = {
+  Name = "devops-EC2"
+  }
+}
+
+
+
+
+
+
+pipeline {
+    agent devopssrv002 {
+    environment {
+        IMAGE_NAME = 'devops-web-app'
+        DEPLOY_ENV = 'production'
+    }
+    stages {
+        stage('build') {
+            steps {
+                echo 'builiing docker image...' 
+                docker.build(${env.IMAGE_NAME}")
+            }
+        }
+        stage('test') {
+            steps {
+                echo 'running test...'
+            }
+        }
+        stage('deploy') {
+            steps {
+                script {
+                    if (env.DEPLOY_ENV == 'peoduction'){
+                        sh 'kubectl apply -f kubernates/prod-deployment.yml'
+                    } else {
+                        sh 'kubectl apply -f kubernates/dev-deployment.yml'
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+
+
+
+
+
+stages:
+  - build
+  - push
+  - deploy
+build:
+  stage: build
+  script:
+    - docker build -t devops-web-app .
+push:
+  stage: push
+  script: 
+    - locker login -u "CI_REGISTRY_USER" - p "$CI_REGISTRY_PASSWORD"
+    - docker push devops-web-app
+deploy:
+  stage: deploy
+  script:
+    - |
+      if [ "$CI_COMMIT_REF_NAME" == "main" ]; then
+        kubectl apply -f kubernates/prod-deploynemt.yml
+      else
+        kubectl apply -f kubernates/dev-deployment.yml
+      fi
+
+
+
+
+FROM ubuntu:24.02
+RUN apt update && \
+    apt install curl -y && \
+    apt install vim -y 
+CMD ["echo", "Hellow Devops"]
+
+
+
