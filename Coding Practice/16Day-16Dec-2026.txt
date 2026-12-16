@@ -1,0 +1,167 @@
+
+---
+- name: create EC2 instances
+  hosts: devops-server
+  become: yes
+  tasks:
+    - name: Launch EC2 instance in us-east-1
+      ec2_instance:
+        name: devops-ec2-us-east-1
+        key_name: devops-key
+        region: us-east-1
+        instance_type: m6i.4xlarge
+        image: ami-abcd1234abcd12345
+        wait: yes
+    - name: Launch EC2 instance in us-west-1
+      ec2_instance:
+        name: devops-ec2-us-west-1
+        key_name: devops-key
+        region: us-west-1
+        instance_type: m6i.4xlarge
+        image: ami-abcd1234abcd12345
+        wait: yes
+
+
+
+
+resorce "aws_vpc" "us_east_vpc" {
+  cidr_block  = "10.1.0.0/16"
+  region      = "us-east-1"
+}
+resource "aws_vpc" "us-west_vps" {
+  cidr_block  = "10.1.0.0/16"
+  region      = "us-west-1"
+}
+resource "aws_instance" "devops_ec2_us_east" {
+  ami             = "ami-abcd1234abcd1234"
+  instance_type   = "c7i.4xflex.large"
+  region          = "us-east-1"
+}
+resource "aws_instance" "devops_ec2_us_west" {
+  ami             = "ami-abcd1234abcd1234"
+  instance_type   = "c7i.4xflex.large"
+  region          = "us-west-1"
+}
+
+
+
+
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: devops-deployemt  
+  namespace: dev
+  label: devops-app
+spec:
+  replicas: 4
+  selector:
+    matchLabels:
+      app: devops-app
+  template:
+    metatada:
+      app: devops-app
+    spec: 
+      - containairs:
+          name: nginx
+          image: ravibhadarge/nginx:1.12
+---
+apiVersion: apps/v1
+kind: Service
+metadata:
+  name: devops-service
+  namespace: dev
+spec:
+  selector:
+    app: devops-app
+  port:
+    - protocol: tcp
+      targetPort: 80
+      port: 80
+ 
+
+
+
+
+
+pipeline {
+    agent devops-serve
+    stages {
+        stage('build') {
+            speps {
+                echo 'builind docker image...'  
+                docker.build('devops-web-app')
+            }
+        }
+        stege('test') {
+            steps {
+                echo 'testing running'
+            }
+        }
+        stage('Deploy to K8s') {
+            steps {
+                script {
+                    if (env.CLUSTER == 'us-east') {
+                        sh 'kubectl --context=us-east apply -f kubernetes/deployment.yml'
+                    } else {
+                        sh 'kubectl --context=us-west apply -f kubernetes/deployment.yml'
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+
+
+
+
+
+stages:
+  - build
+  - push
+  - deploy
+
+build:
+  stage: build
+  script:
+    - docker build -t devops-web-app .
+
+push:
+  stage: push
+  script:
+    - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD"
+    - docker push devops-web-app
+
+deploy:
+  stage: deploy
+  script:
+    - |
+      if [ "$CI_COMMIT_REF_NAME" == "main" ]; then
+        kubectl --context=us-east apply -f kubernetes/prod-deployment.yml
+      else
+        kubectl --context=us-west apply -f kubernetes/dev-deployment.yml
+      fi
+
+
+
+
+
+
+FROM ubuntu:24.02
+WORKDIR /opt/devops/scripts
+COPY start.sh /opt/devops/scripts/
+RUN chmod +x /opt/devops/scripts/start.sh
+CMD ["/opt/devops/scripts/start.sh"]
+
+
+
+
+
+
+
+
+
+
+
