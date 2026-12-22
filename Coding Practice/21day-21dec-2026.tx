@@ -1,0 +1,123 @@
+---
+- name: Backup and Restore file
+  hosts: all
+  become: yes
+  tasks:
+    - name: Create backup of /etc directory
+      command: tar -czvf /tmp/etc-backup.tar.gz /etc
+    - name: Copy backup to remote server
+      copy:
+        src: /tmp/etc-backup.tar.gz
+        dest: /tmp/etc-backup.tar.gz
+    - name: Restore backup from remote server
+      command: tar -xzvf /tmp/etc-backup.tar.gz -C /
+
+
+resource "aws_s3_bucket" "devops_bucket" {
+  bucket           = "decvops-backup-bucket"
+  region           = "us-east-1"
+  versioning {
+    enable = true
+  }
+} 
+resource "aws_s3_bucket" "devops_backup_bucket_eu" {
+  bucket           = "devops-backup-bucket-eu"
+  region           = "ue-west-1"
+  verioning {
+    enabled = true
+  }
+}
+resource "aws_s3_bucket_object" "devops_backup_file" {
+  buacket          = aws_s3_bucket.devops_bucket.backup
+  key              = "backup.tar.gz"
+  sorce            = "devops-backup.tar.gz"
+}
+
+
+
+apiVersion: apps/v1
+kind: Statefulet
+metadata: 
+  name: devops-Statufulset
+  namespace: dev
+spec:
+  serviceName: "devops"
+  replicas: 5
+    matchLabels:
+      app: devops
+  template:
+    metadata:
+      lebels:
+        app: devops
+    spec:
+      - containers:
+          name: nginx
+          image: ravibhadarge/nginx:1.12
+          volumeMount:
+            - mountPath: /usr/share/ngnix/html
+              name: web-content
+    volumeClainTemplates:
+    - metadta:
+        name: web-content
+      spec:
+        accesMode: [ "RadWriteOnce" ]
+        resources:
+          requests:
+            storage: 5Gi
+
+
+
+
+
+
+pipeline {
+    agent any
+    stages {
+        stage('Backup') {
+            steps {
+                echo 'Backing up Jenkins workspace...'
+                sh 'tar -czvf /tmp/jenkins-backup.tar.gz ${WORKSPACE}'
+            }
+        }
+        stage('Restore') {
+            steps {
+                echo 'Restoring Jenkins workspace...'
+                sh 'tar -xzvf /tmp/jenkins-backup.tar.gz -C ${WORKSPACE}'
+            }
+        }
+    }
+}
+
+
+
+
+
+
+
+
+
+
+stages:
+  - backup
+  - restore
+
+backup:
+  stage: backup
+  script:
+    - tar -czvf /tmp/backup.tar.gz kubernetes/deployment.yml
+
+restore:
+  stage: restore
+  script:
+    - tar -xzvf /tmp/backup.tar.gz -C kubernetes/
+
+
+
+
+services:
+  web:
+    image: nginx:alpine
+    container_name: devops-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
