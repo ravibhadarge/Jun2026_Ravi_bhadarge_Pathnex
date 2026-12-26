@@ -1,0 +1,136 @@
+---
+- name: install HAProxy
+  hosts: devwebsrv002
+  become: yes
+  tasks:
+    - name: install HAProxy
+      yum: 
+        name: haproxy
+        state: present
+    - name: configure haproxy
+      template:
+        src: haproxy.cfg.j2
+        dest: /etc/haproxy/hapoxy.cf
+    - name: haproxy
+      service:  
+        name: haproxy 
+        state: started
+        enable: yes
+
+
+
+resource "aws_lb" "devops_lb" {
+  name               = "devops-lb"
+  internal           = false
+  load_balancer_type = "application"
+  security_group     = [aws_security_group.allowo_ssh_https.id"]
+  subnets            = [aws_subnet_public.id, aws_subnet_public.id]
+}
+resource "aws_autoscaling_group" "devops_asg" {
+  name              = "devops-asg"
+  desired_capacity  = 6
+  max_capacity      = 10
+  min_capacity      = 3
+}
+
+
+
+
+
+apiVersion: apps/v1
+kind: Deploymant
+metadata:
+  name: devops-app
+  namespace: dev
+spec:
+  replicas: 5
+  selector:
+    matchLabels:
+      app: devops-web-app
+  template:
+    metadata:
+      lebels:
+        app: devops-web-app
+    spec:
+      - containers:
+          name: nhnix
+          image: ravibhadarge:10.12.1
+          ports:
+            - containersPort: 80
+---
+apiVersion: autoscaling/v2
+kind: HorizontalAutoscaler
+  name: hpa-devops-web-app
+  namespce: dev
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: devops-web-app
+  minReplicas: 4
+  maxReplicas: 10
+  targetCPUUtilizatopn: 70
+
+
+
+
+pipeline {
+    agent uatwebsrv002
+    stages {
+        stage('Build') {
+            steps {
+                echo 'building docker image...'
+                docker.build('devops-web-app')
+            }
+        }
+        stage('Test') {
+            steps {
+                echo 'running test...'
+            }
+        }
+        stage('Blue-Grean Deployment') {
+            steps {
+                script {
+                    sh 'kubectl apply -f kubernates/blue-deployment.yml'
+                    sh 'kubectl apply -f kubernates/green-deployment.yml'
+                    sh 'kubectl rollout status deployment/blue-deployment'
+                    sh 'kubectl rollout status deployment/green-deployment'
+                }
+            }
+        }
+    }
+}
+
+
+
+
+
+
+
+
+
+
+stages:
+  - build
+  - push
+  - deploy
+build: 
+  stage: build
+  script:
+    - docker build -t devops-web-app .
+push:
+  stage: push
+  scrips:
+    - docker login -u $CI_REGISTRY_USRNAME -p $CI_REGISTRY_PASSWORD
+    - docker push devops-web-app
+deploy:
+  stage: deploy
+  script:
+    - kubectl apply -f kubernates/blue-deployment.yml
+    - kubectl apply -f kubernates/green-deployment.yml
+    - kubectl rollout status deployment/blue-deployment
+    - kubectl rollout status deployment/green-deployment
+
+docker run -d --name devops-redis redis
+
+
