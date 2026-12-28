@@ -1,0 +1,96 @@
+---
+- name: deploy docker container with helm
+  hosts: dockersrv003
+  become: yes
+  tasks:
+    - name: install helm
+      command: curl https://raw.githubusercontent.com/helm/helm/master/scripts/get-helm-3 | bash 
+    - name: diploy multiseriveces using helm
+      command: helm install devops-app ./microservices-chart
+
+
+
+
+
+module "devops-vpc" {
+  source = "/module/vpc" 
+}
+module "devops_instance" {
+  sourc = "ec2"
+  vpc_id = "module.devops_vpc.vpc_id"
+}
+output "instance_id" {
+  value = "module_devops.ec2.instance_id"
+}
+
+
+
+
+
+apiVersion: apps/v1
+kind: Deployment
+metadata: 
+  name: devops-app
+  namespace: dev
+spec:
+  replicas: 3
+  selector: 
+    matchLabels:
+      apps: devops-app
+  template:
+    metadata:
+      labels:
+        app: devops-app
+    spec: 
+      - containers:
+          name: nginx
+          image: nginx
+          posts:
+            - containersPort: 80
+---
+apiVersion: autoscalaling/v1
+kind: HorizontalPodAutoscaler
+metadata:
+  name: devops-web-app-hpa
+  namespace: dev
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: devops
+  minReplicas: 2
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 80
+
+
+
+
+
+
+
+pipeline {
+    agent any
+    stages {
+        stage('Scale Up') {
+            steps {
+                echo 'Scaling up Jenkins pipeline agents for heavy workloads...'
+                // Simulating scaling logic
+            }
+        }
+        stage('Build') {
+            steps {
+                echo 'Building project...'
+            }
+        }
+        stage('Deploy') {
+            steps {
+                echo 'Deploying project...'
+            }
+        }
+    }
+}
+        
+
+
+FROM nginx
+HEALTHCHECK CMD curl --fail http://localhost || exit 1
