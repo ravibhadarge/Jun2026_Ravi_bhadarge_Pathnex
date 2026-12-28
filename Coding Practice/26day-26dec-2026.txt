@@ -1,0 +1,105 @@
+---
+- name: Implement SSH Key Authentication
+  hosts: all
+  become: yes
+  tasks:
+    - name: Generate SSH key pair
+      command: ssh-keygen -t rsa -b 2048 -f /home/user/.ssh/id_rsa -N ""
+    - name: Add SSH public key to authorized_keys
+      authorized_key:
+        user: user
+        state: present
+        key: "{{ lookup('file', '/home/user/.ssh/id_rsa.pub') }}"
+
+
+
+
+
+
+resource "aws_vpc_flow_log" "devops_flow_log" {
+  log_group_name = "devops-flow-logs"
+  vpc_id         = aws_vpc.devops_vpc.id
+  traffic_type   = "ALL"
+  log_destination_type = "cloud-watch-logs"
+}
+
+resource "aws_cloudwatch_log_group" "devops_flow_logs_group" {
+  name = "devops-flow-logs"
+}
+
+
+
+
+
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: network-web-policy
+  namespace: dev
+spec:
+  podSelactor:
+    matchLabels:
+      app: devops-web-app
+  policyType:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: devops-api
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: devops-backend
+ 
+
+
+
+
+
+pipeline {
+    agent any
+    environment {
+        AWS_ACCESS_KEY_ID = credentials('aws-access-key')
+        AWS_SECRET_ACCESS_KEY = credentials('aws-secret-key')
+    }
+    stages {
+        stage('Build') {
+            steps {
+                echo 'Building Docker image...'
+                docker.build('devops-web-app')
+            }
+        }
+        stage('Deploy') {
+            steps {
+                sh 'aws ec2 run-instances --image-id ami-1234abcd1234 --count 1 --instance-type m7i.4xlarge'
+            }
+        }
+
+    }
+}
+
+
+
+
+stages:
+  - build
+  - deploy
+build:
+  stage: build
+  script:
+    - docker build -t devops-web-app .
+deploy: 
+  stage: deploy
+  script:
+    - echo "deploynig with secure credentials"
+    - aws ec2 run -instances --image-id ami-1234abcd1234 --count 1 --instance-type c7i-flex4xlarge --access-key $AWS_ACCESS_KEY --secret-key $AWS_SECRET_KEY
+
+
+
+
+
+docker logs devops-nginx
+docker inspect devops-nginx
